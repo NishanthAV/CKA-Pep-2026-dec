@@ -1,0 +1,66 @@
+1)We have deployed a number of PODs. They are labelled with tier, env and bu. How many PODs exist in the dev environment (env)?
+--- k get pods --selector env=dev --no-headers |wc -l---
+6
+
+2)How many PODs are in the finance business unit (bu)?
+k get pods --selector --no-headers |wc -l
+7
+
+3)How many PODs are in the finance business unit (bu)?
+---  k get all --selector env=prod --no-headers | wc -l ---
+
+4)Which POD is part of the prod environment, the finance business unit (bu) and the frontend tier?
+controlplane ~ ➜  k get pod --selector env=prod,bu=finance,tier=frontend 
+NAME          READY   STATUS    RESTARTS   AGE
+app-1-zzxdf   1/1     Running   0          10m
+
+5)A ReplicaSet definition file is given at /root/replicaset-definition-1.yaml. Creating the ReplicaSet from it fails. Fix the file, then create the ReplicaSet from it.
+The ReplicaSet must be named replicaset-1 and run 2 pods.
+controlplane ~ ➜  ls
+replicaset-definition-1.yaml
+
+controlplane ~ ➜  cat replicaset-definition-1.yaml 
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+   name: replicaset-1
+spec:
+   replicas: 2
+   selector:
+      matchLabels:
+        tier: front-end
+   template:
+     metadata:
+       labels:
+        tier: nginx
+     spec:
+       containers:
+       - name: nginx
+         image: nginx
+
+controlplane ~ ➜  k apply -f replicaset-definition-1.yaml 
+The ReplicaSet "replicaset-1" is invalid: spec.template.metadata.labels: Invalid value: {"tier":"nginx"}: `selector` does not match template `labels`
+
+controlplane ~ ✖ vi replicaset-definition-1.yaml 
+
+controlplane ~ ➜  cat replicaset-definition-1.yaml 
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+   name: replicaset-1
+spec:
+   replicas: 2
+   selector:
+      matchLabels:
+        tier: nginx
+   template:
+     metadata:
+       labels:
+        tier: nginx
+     spec:
+       containers:
+       - name: nginx
+         image: nginx
+
+controlplane ~ ➜  k apply -f replicaset-definition-1.yaml 
+replicaset.apps/replicaset-1 created

@@ -1,0 +1,59 @@
+1)A pod definition file nginx.yaml is given. Create a pod using the file.
+Only create the POD for now. We will inspect its status next.
+ --- kubectl create -f nginx.yaml ---
+2)What is the status of the created POD?
+--- pending ---
+
+3)Why is the POD in a pending state?
+Inspect the environment for various kubernetes control plane components.
+--- k get pods -owide  ---
+--- k describe pod nginx ---
+--- No sheduler present ---
+
+4)Manually schedule the pod on node01.
+Delete and recreate the POD if necessary.
+controlplane ~ ➜  vi nginx.yaml 
+
+controlplane ~ ➜  cat nginx.yaml 
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx
+spec:
+ nodeName: node01
+ containers:
+ -  image: nginx
+    name: nginx
+
+
+controlplane ~ ➜  k replace --force -f nginx.yaml
+pod "nginx" deleted from default namespace
+pod/nginx replaced
+
+5)Now move the nginx pod to the controlplane node.
+The pod keeps the name nginx. Delete and recreate the POD if necessary.
+
+controlplane ~ ➜  vi nginx.yaml 
+controlplane ~ ➜  cat nginx.yaml 
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx
+spec:
+ nodeName: controlplane
+ containers:
+ -  image: nginx
+    name: nginx
+controlplane ~ ➜  k delete pod nginx
+pod "nginx" deleted from default namespace
+
+controlplane ~ ➜  k create -f nginx.yaml 
+pod/nginx created
+
+controlplane ~ ➜  k get pods -owide
+NAME    READY   STATUS    RESTARTS   AGE   IP           NODE           NOMINATED NODE   READINESS GATES
+nginx   1/1     Running   0          26s   172.17.0.4   controlplane   <none>           <none>
+
+https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodename

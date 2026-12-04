@@ -1,0 +1,364 @@
+1)A pod called rabbit is deployed. Identify the CPU requirements set on the Pod
+in the current(default) namespace
+
+ k describe pod rabbit
+Name:             rabbit
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             controlplane/10.244.70.234
+Start Time:       Fri, 04 Dec 2026 07:37:00 +0000
+Labels:           <none>
+Annotations:      <none>
+Status:           Running
+IP:               10.22.0.10
+IPs:
+  IP:  10.22.0.10
+Containers:
+  cpu-stress:
+    Container ID:  containerd://3e54b789aa3ef34cf5854fe05731b8e268089722fc0324e6c51c6a3a3734704f
+    Image:         ubuntu
+    Image ID:      docker.io/library/ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    Port:          <none>
+    Host Port:     <none>
+    Args:
+      sleep
+      1000
+    State:          Running
+      Started:      Fri, 04 Dec 2026 07:37:03 +0000
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:  1
+    Requests:
+      cpu:        500m
+    Environment:  <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-f2h8g (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-f2h8g:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  99s   default-scheduler  Successfully assigned default/rabbit to controlplane
+  Normal  Pulling    99s   kubelet            spec.containers{cpu-stress}: Pulling image "ubuntu"
+  Normal  Pulled     97s   kubelet            spec.containers{cpu-stress}: Successfully pulled image "ubuntu" in 1.952s (1.952s including waiting). Image size: 42180273 bytes.
+  Normal  Created    97s   kubelet            spec.containers{cpu-stress}: Container created
+  Normal  Started    97s   kubelet            spec.containers{cpu-stress}: Container started
+
+controlplane ~ ➜  
+
+500m
+
+2)Delete the rabbit Pod.
+Once deleted, wait for the pod to fully terminate.
+controlplane ~ ➜  k delete pod rabbit 
+pod "rabbit" deleted from default namespace
+
+3)Another pod named elephant has been deployed in the default namespace but is failing to reach a running state.
+
+Inspect this pod using the command kubectl describe and identify the Last State Reason that explains why the container continues to crash.
+
+k describe pod elephant 
+Name:             elephant
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             controlplane/10.244.70.234
+Start Time:       Fri, 04 Dec 2026 07:40:28 +0000
+Labels:           <none>
+Annotations:      <none>
+Status:           Running
+IP:               10.22.0.11
+IPs:
+  IP:  10.22.0.11
+Containers:
+  mem-stress:
+    Container ID:  containerd://695b8f665f2afed39a61c1f615d3a4c8879d483e3d21e7f770651ff05278b850
+    Image:         polinux/stress
+    Image ID:      docker.io/polinux/stress@sha256:b6144f84f9c15dac80deb48d3a646b55c7043ab1d83ea0a697c09097aaad21aa
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      stress
+    Args:
+      --vm
+      1
+      --vm-bytes
+      15M
+      --vm-hang
+      1
+    State:          Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+      Started:      Fri, 04 Dec 2026 07:40:43 +0000
+      Finished:     Fri, 04 Dec 2026 07:40:43 +0000
+    Last State:     Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+      Started:      Fri, 04 Dec 2026 07:40:31 +0000
+      Finished:     Fri, 04 Dec 2026 07:40:31 +0000
+    Ready:          False
+    Restart Count:  2
+    Limits:
+      memory:  10Mi
+    Requests:
+      memory:     5Mi
+    Environment:  <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-smdzh (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-smdzh:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason     Age                From               Message
+  ----     ------     ----               ----               -------
+  Normal   Scheduled  23s                default-scheduler  Successfully assigned default/elephant to controlplane
+  Normal   Pulled     22s                kubelet            spec.containers{mem-stress}: Successfully pulled image "polinux/stress" in 997ms (997ms including waiting). Image size: 4041495 bytes.
+  Normal   Pulled     21s                kubelet            spec.containers{mem-stress}: Successfully pulled image "polinux/stress" in 334ms (334ms including waiting). Image size: 4041495 bytes.
+  Normal   Pulling    10s (x3 over 23s)  kubelet            spec.containers{mem-stress}: Pulling image "polinux/stress"
+  Normal   Created    9s (x3 over 22s)   kubelet            spec.containers{mem-stress}: Container created
+  Normal   Started    9s (x3 over 22s)   kubelet            spec.containers{mem-stress}: Container started
+  Normal   Pulled     9s                 kubelet            spec.containers{mem-stress}: Successfully pulled image "polinux/stress" in 333ms (333ms including waiting). Image size: 4041495 bytes.
+  Warning  BackOff    8s (x3 over 20s)   kubelet            spec.containers{mem-stress}: Back-off restarting failed container mem-stress in pod elephant_default(39160147-d4a7-4cc3-b19a-1f5b88dd5cae)
+
+controlplane ~ ➜  
+
+OOMKilled
+
+4)The status OOMKilled indicates that it is failing because the pod ran out of memory. Identify the memory limit set on the POD.
+10Mi
+
+5)The elephant pod runs a process that consumes 10Mi of memory. Increase the limit of the elephant pod to 20Mi.
+
+
+Delete and recreate the pod if required. Do not modify anything other than the required fields.
+
+
+
+Pod Name: elephant
+
+Image Name: polinux/stress
+
+Memory Limit: 20Mi
+
+controlplane ~ ✖ k get pod elephant -oyaml
+apiVersion: v1
+kind: Pod
+metadata:
+  creationTimestamp: "2026-12-04T07:40:28Z"
+  generation: 1
+  name: elephant
+  namespace: default
+  resourceVersion: "1541"
+  uid: 39160147-d4a7-4cc3-b19a-1f5b88dd5cae
+spec:
+  containers:
+  - args:
+    - --vm
+    - "1"
+    - --vm-bytes
+    - 15M
+    - --vm-hang
+    - "1"
+    command:
+    - stress
+    image: polinux/stress
+    imagePullPolicy: Always
+    name: mem-stress
+    resources:
+      limits:
+        memory: 10Mi
+      requests:
+        memory: 5Mi
+    terminationMessagePath: /dev/termination-log
+    terminationMessagePolicy: File
+    volumeMounts:
+    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+      name: kube-api-access-smdzh
+      readOnly: true
+  dnsPolicy: ClusterFirst
+  enableServiceLinks: true
+  nodeName: controlplane
+  preemptionPolicy: PreemptLowerPriority
+  priority: 0
+  restartPolicy: Always
+  schedulerName: default-scheduler
+  securityContext: {}
+  serviceAccount: default
+  serviceAccountName: default
+  terminationGracePeriodSeconds: 30
+  tolerations:
+  - effect: NoExecute
+    key: node.kubernetes.io/not-ready
+    operator: Exists
+    tolerationSeconds: 300
+  - effect: NoExecute
+    key: node.kubernetes.io/unreachable
+    operator: Exists
+    tolerationSeconds: 300
+  volumes:
+  - name: kube-api-access-smdzh
+    projected:
+      defaultMode: 420
+      sources:
+      - serviceAccountToken:
+          expirationSeconds: 3607
+          path: token
+      - configMap:
+          items:
+          - key: ca.crt
+            path: ca.crt
+          name: kube-root-ca.crt
+      - downwardAPI:
+          items:
+          - fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.namespace
+            path: namespace
+status:
+  allocatedResources:
+    memory: 5Mi
+  conditions:
+  - lastProbeTime: null
+    lastTransitionTime: "2026-12-04T07:40:29Z"
+    observedGeneration: 1
+    status: "True"
+    type: PodReadyToStartContainers
+  - lastProbeTime: null
+    lastTransitionTime: "2026-12-04T07:40:28Z"
+    observedGeneration: 1
+    status: "True"
+    type: Initialized
+  - lastProbeTime: null
+    lastTransitionTime: "2026-12-04T07:51:31Z"
+    message: 'containers with unready status: [mem-stress]'
+    observedGeneration: 1
+    reason: ContainersNotReady
+    status: "False"
+    type: Ready
+  - lastProbeTime: null
+    lastTransitionTime: "2026-12-04T07:51:31Z"
+    message: 'containers with unready status: [mem-stress]'
+    observedGeneration: 1
+    reason: ContainersNotReady
+    status: "False"
+    type: ContainersReady
+  - lastProbeTime: null
+    lastTransitionTime: "2026-12-04T07:40:28Z"
+    observedGeneration: 1
+    status: "True"
+    type: PodScheduled
+  containerStatuses:
+  - allocatedResources:
+      memory: 5Mi
+    containerID: containerd://ff322e79ed60db145577f2d0b56656795eb642afa8198dc32020308f1f14b437
+    image: docker.io/polinux/stress:latest
+    imageID: docker.io/polinux/stress@sha256:b6144f84f9c15dac80deb48d3a646b55c7043ab1d83ea0a697c09097aaad21aa
+    lastState:
+      terminated:
+        containerID: containerd://ff322e79ed60db145577f2d0b56656795eb642afa8198dc32020308f1f14b437
+        exitCode: 137
+        finishedAt: "2026-12-04T07:51:31Z"
+        reason: OOMKilled
+        startedAt: "2026-12-04T07:51:31Z"
+    name: mem-stress
+    ready: false
+    resources:
+      limits:
+        memory: 20Mi
+      requests:
+        memory: 5Mi
+    restartCount: 7
+    started: false
+    state:
+      waiting:
+        message: back-off 5m0s restarting failed container=mem-stress pod=elephant_default(39160147-d4a7-4cc3-b19a-1f5b88dd5cae)
+        reason: CrashLoopBackOff
+    user:
+      linux:
+        gid: 0
+        supplementalGroups:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 6
+        - 10
+        - 11
+        - 20
+        - 26
+        - 27
+        uid: 0
+    volumeMounts:
+    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+      name: kube-api-access-smdzh
+      readOnly: true
+      recursiveReadOnly: Disabled
+  hostIP: 10.244.70.234
+  hostIPs:
+  - ip: 10.244.70.234
+  observedGeneration: 1
+  phase: Running
+  podIP: 10.22.0.11
+  podIPs:
+  - ip: 10.22.0.11
+  qosClass: Burstable
+  resources:
+    limits:
+      memory: 10Mi
+    requests:
+      memory: 5Mi
+  startTime: "2026-12-04T07:40:28Z"
+
+controlplane ~ ➜  k get pod elephant -oyaml > elephant.yaml
+
+controlplane ~ ➜  ls
+elephant.yaml  sample.yaml
+
+controlplane ~ ➜  k replace --force -f elephant.yaml 
+pod "elephant" deleted from default namespace
+pod/elephant replaced
+
+6)Inspect the status of POD. Make sure it's running
+
+controlplane ~ ➜  k get pods 
+NAME       READY   STATUS    RESTARTS   AGE
+elephant   1/1     Running   0          38s
+
+7)Delete the elephant Pod.
+Once deleted, wait for the pod to fully terminate.
+controlplane ~ ➜  k delete pod elephant 
+pod "elephant" deleted from default namespace

@@ -1,0 +1,566 @@
+1)Identify the certificate file used for the kube-api server.
+controlplane ~ ➜  cd /etc/kubernetes/manifests
+
+controlplane /etc/kubernetes/manifests ➜  ls
+etcd.yaml  kube-apiserver.yaml  kube-controller-manager.yaml  kube-scheduler.yaml
+
+controlplane /etc/kubernetes/manifests ➜  cat kube-apiserver.yaml 
+apiVersion: v1
+kind: Pod
+metadata:
+  annotations:
+    kubeadm.kubernetes.io/kube-apiserver.advertise-address.endpoint: 10.244.167.91:6443
+  labels:
+    component: kube-apiserver
+    tier: control-plane
+  name: kube-apiserver
+  namespace: kube-system
+spec:
+  containers:
+  - command:
+    - kube-apiserver
+    - --advertise-address=10.244.167.91
+    - --allow-privileged=true
+    - --authorization-mode=Node,RBAC
+    - --client-ca-file=/etc/kubernetes/pki/ca.crt
+    - --enable-admission-plugins=NodeRestriction
+    - --enable-bootstrap-token-auth=true
+    - --etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt
+    - --etcd-certfile=/etc/kubernetes/pki/apiserver-etcd-client.crt
+    - --etcd-keyfile=/etc/kubernetes/pki/apiserver-etcd-client.key
+    - --etcd-servers=https://127.0.0.1:2379
+    - --kubelet-client-certificate=/etc/kubernetes/pki/apiserver-kubelet-client.crt
+    - --kubelet-client-key=/etc/kubernetes/pki/apiserver-kubelet-client.key
+    - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname
+    - --proxy-client-cert-file=/etc/kubernetes/pki/front-proxy-client.crt
+    - --proxy-client-key-file=/etc/kubernetes/pki/front-proxy-client.key
+    - --requestheader-allowed-names=front-proxy-client
+    - --requestheader-client-ca-file=/etc/kubernetes/pki/front-proxy-ca.crt
+    - --requestheader-extra-headers-prefix=X-Remote-Extra-
+    - --requestheader-group-headers=X-Remote-Group
+    - --requestheader-username-headers=X-Remote-User
+    - --secure-port=6443
+    - --service-account-issuer=https://kubernetes.default.svc.cluster.local
+    - --service-account-key-file=/etc/kubernetes/pki/sa.pub
+    - --service-account-signing-key-file=/etc/kubernetes/pki/sa.key
+    - --service-cluster-ip-range=172.20.0.0/16
+    - --tls-cert-file=/etc/kubernetes/pki/apiserver.crt
+    - --tls-private-key-file=/etc/kubernetes/pki/apiserver.key
+    image: registry.k8s.io/kube-apiserver:v1.37.0
+    imagePullPolicy: IfNotPresent
+    livenessProbe:
+      failureThreshold: 8
+      httpGet:
+        host: 10.244.167.91
+        path: /livez
+        port: probe-port
+        scheme: HTTPS
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 15
+    name: kube-apiserver
+    ports:
+    - containerPort: 6443
+      name: probe-port
+      protocol: TCP
+    readinessProbe:
+      failureThreshold: 3
+      httpGet:
+        host: 10.244.167.91
+        path: /readyz
+        port: probe-port
+        scheme: HTTPS
+      periodSeconds: 1
+      timeoutSeconds: 15
+    resources:
+      requests:
+        cpu: 250m
+    startupProbe:
+      failureThreshold: 24
+      httpGet:
+        host: 10.244.167.91
+        path: /livez
+        port: probe-port
+        scheme: HTTPS
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 15
+    volumeMounts:
+    - mountPath: /etc/ssl/certs
+      name: ca-certs
+      readOnly: true
+    - mountPath: /etc/ca-certificates
+      name: etc-ca-certificates
+      readOnly: true
+    - mountPath: /etc/kubernetes/pki
+      name: k8s-certs
+      readOnly: true
+    - mountPath: /usr/local/share/ca-certificates
+      name: usr-local-share-ca-certificates
+      readOnly: true
+    - mountPath: /usr/share/ca-certificates
+      name: usr-share-ca-certificates
+      readOnly: true
+  hostNetwork: true
+  priority: 2000001000
+  priorityClassName: system-node-critical
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  volumes:
+  - hostPath:
+      path: /etc/ssl/certs
+      type: DirectoryOrCreate
+    name: ca-certs
+  - hostPath:
+      path: /etc/ca-certificates
+      type: DirectoryOrCreate
+    name: etc-ca-certificates
+  - hostPath:
+      path: /etc/kubernetes/pki
+      type: DirectoryOrCreate
+    name: k8s-certs
+  - hostPath:
+      path: /usr/local/share/ca-certificates
+      type: DirectoryOrCreate
+    name: usr-local-share-ca-certificates
+  - hostPath:
+      path: /usr/share/ca-certificates
+      type: DirectoryOrCreate
+    name: usr-share-ca-certificates
+status: {}
+
+controlplane /etc/kubernetes/manifests ➜  
+
+/etc/kubernetes/pki/apiserver.crt
+
+2)Identify the Certificate file used to authenticate kube-apiserver as a client to ETCD Server.
+/etc/kubernetes/pki/apiserver-etcd-client.crt
+
+3)Identify the key used to authenticate kube-apiserver to the kubelet server.
+/etc/kubernetes/pki/apiserver-etcd-client.key
+
+4)Identify the ETCD Server Certificate used to host ETCD server.
+/etc/kubernetes/pki/etcd/server.crt
+
+5)Identify the ETCD Server CA Root Certificate used to serve ETCD Server.
+
+ETCD can have its own CA. So this may be a different CA certificate than the one used by kube-api server.
+/etc/kubernetes/pki/etcd/ca.crt
+
+6)What is the Common Name (CN) configured on the Kube API Server Certificate?
+
+OpenSSL Syntax: openssl x509 -in file-path.crt -text -noout
+The CN asked for is the one in the certificate's Subject (not the Issuer).
+controlplane /etc/kubernetes/manifests ➜  openssl x509 -in /etc/kubernetes/pki/apiserver.crt -text -noout
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 4405221264169886136 (0x3d227d665fd7e1b8)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN = kubernetes
+        Validity
+            Not Before: Dec  4 10:20:02 2026 GMT
+            Not After : Dec  4 10:25:02 2027 GMT
+        Subject: CN = kube-apiserver
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:c6:36:4c:2a:08:f3:b3:49:5a:e1:55:1a:f2:9c:
+                    ec:7b:c6:fd:a4:89:b4:34:10:33:38:5e:66:4c:a9:
+                    0e:b3:9a:15:27:fd:88:21:4b:9f:db:4a:5e:cf:d6:
+                    52:1f:d0:8a:5e:05:de:24:7f:a8:ea:26:f9:d8:d3:
+                    b4:2c:ef:13:9e:68:21:e6:f6:d0:5c:85:dc:8c:52:
+                    bd:a2:c6:9f:96:9b:77:21:5a:86:d6:19:66:08:5e:
+                    b5:5c:e1:8c:89:0f:99:45:45:07:30:8d:f5:37:56:
+                    50:a8:c5:cf:4b:84:c1:ee:ca:21:73:bd:50:e6:8f:
+                    d5:e5:c8:b5:71:a1:55:b8:05:49:b4:9c:6d:33:88:
+                    e5:87:5d:e1:70:de:8d:0e:63:29:66:87:95:2c:1f:
+                    24:4f:90:ab:e1:d5:d4:69:f4:3b:a5:b2:ae:da:40:
+                    1a:8a:f0:81:c4:0d:70:29:08:cd:19:0f:c5:54:d3:
+                    bf:40:50:4d:ba:98:71:94:7c:83:29:ea:13:6d:70:
+                    6d:4c:87:f7:6c:2a:b1:94:79:99:d0:19:1f:ac:5e:
+                    5c:b1:ab:bb:f8:52:c7:bf:ef:fe:19:a4:cd:20:cb:
+                    6d:00:a4:0c:81:09:2c:1e:60:a5:7f:b6:d7:30:ac:
+                    ca:29:c8:c0:a7:c9:04:f3:30:f0:d5:c9:81:d1:1c:
+                    07:7d
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Authority Key Identifier: 
+                38:44:00:05:5F:06:71:19:00:1C:52:57:5F:33:F4:EA:2F:9D:59:02
+            X509v3 Subject Alternative Name: 
+                DNS:controlplane, DNS:kubernetes, DNS:kubernetes.default, DNS:kubernetes.default.svc, DNS:kubernetes.default.svc.cluster.local, IP Address:172.20.0.1, IP Address:10.244.167.91
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        a8:54:e7:12:61:cc:41:0c:37:3e:6d:24:f9:3d:68:ac:5c:e9:
+        42:30:f1:6a:d1:d5:86:30:e0:96:d5:5a:e6:ca:8b:fd:91:b8:
+        b0:5c:05:8a:f5:64:0a:a4:8c:ba:15:cb:1f:3a:4e:50:ef:3f:
+        4b:61:c1:e5:2f:a6:a2:f1:0f:07:17:a4:cc:5d:4f:a1:98:6f:
+        b7:68:f1:06:da:a1:71:1a:85:1a:f0:81:e1:eb:31:a3:7b:04:
+        f5:50:8f:66:a4:a0:68:3c:1d:3c:e0:5a:02:01:9d:61:3a:e7:
+        22:b9:51:ec:e2:80:de:1c:ff:23:0d:89:80:f7:0a:d6:98:cc:
+        dc:e7:9d:84:10:c5:dd:92:f9:2f:5d:13:c8:38:9b:05:75:f1:
+        12:30:d3:03:a1:cc:23:6f:cd:f8:8b:36:ae:4e:5a:2d:69:a3:
+        a7:97:2f:43:c8:50:5e:4e:9b:f9:e8:2b:b4:6d:c4:d5:9d:44:
+        18:5a:86:2f:16:26:08:ec:16:ef:92:c3:e0:0c:ab:3f:c8:d8:
+        3c:72:ca:d8:3c:26:aa:9a:19:dd:43:ce:1a:12:6f:fb:55:26:
+        51:5b:19:de:f7:2e:cf:a2:5d:b2:39:af:63:ac:ea:60:1e:b1:
+        0d:2c:79:77:00:4d:91:8b:4c:2d:e7:54:01:fc:c0:ed:0f:94:
+        6e:68:3a:52
+
+Kubeapiserver
+
+7)What is the name of the CA who issued the Kube API Server Certificate?
+kubernetes
+
+8)Which of the below alternate names is not configured on the Kube API Server Certificate?
+X509v3 Subject Alternative Name: 
+                DNS:controlplane, DNS:kubernetes, DNS:kubernetes.default, DNS:kubernetes.default.svc, DNS:kubernetes.default.svc.cluster.local, IP Address:172.20.0.1, IP Address:10.244.167.91
+kubemaster
+
+9)What is the Common Name (CN) configured on the ETCD Server certificate?
+File: /etc/kubernetes/pki/etcd/server.crt. The CN asked for is the one in the certificate's Subject; the Issuer CN (etcd-ca) is the name of the CA that signed it.
+controlplane /etc/kubernetes/manifests ➜  openssl x509 -in /etc/kubernetes/pki/etcd/server.crt -text -noout
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 845641878441361896 (0xbbc52cedbb101e8)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN = etcd-ca
+        Validity
+            Not Before: Dec  4 10:20:02 2026 GMT
+            Not After : Dec  4 10:25:02 2027 GMT
+        Subject: CN = controlplane
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:f6:7d:bc:c9:6c:7d:82:2d:22:2c:6b:31:1f:5e:
+                    2b:ee:fc:2e:d5:24:61:7f:12:72:78:c6:88:5a:e9:
+                    60:d7:4e:74:45:d4:5a:bc:63:ea:b0:19:dd:fd:8f:
+                    39:44:a1:74:1e:3c:c9:fa:f1:12:2f:8e:71:43:0a:
+                    04:02:30:d6:5d:15:68:6e:93:19:d3:eb:b5:22:c5:
+                    c5:6c:cb:9e:e7:6f:f4:82:7c:7f:48:c7:7f:9b:6e:
+                    60:e4:3f:6c:a9:97:81:5a:d8:ac:fe:87:2e:b3:73:
+                    f6:1e:ce:f5:4a:f4:7f:e0:4c:f5:bf:84:f9:63:6a:
+                    09:17:25:f9:ac:ac:ec:89:5f:b1:3b:97:21:95:74:
+                    eb:5e:55:c1:1f:9e:7f:fe:ec:82:2a:81:8f:03:8a:
+                    d5:6b:d4:c9:0b:18:f1:17:33:ae:90:2e:fe:32:12:
+                    08:53:26:aa:df:c6:4b:d8:65:bb:6c:79:eb:76:34:
+                    0e:a4:88:8e:33:41:32:d2:94:f0:19:42:57:cc:27:
+                    99:58:98:49:39:30:20:b4:de:7a:75:1c:01:46:c5:
+                    69:b3:6e:e4:1d:0a:ae:63:86:f0:bd:ed:d6:01:4c:
+                    86:f6:8a:37:12:58:dd:e8:a7:d3:5f:3f:b7:8f:00:
+                    86:ef:fa:57:08:f9:9a:21:45:88:75:69:5a:d2:b6:
+                    2e:6f
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication, TLS Web Client Authentication
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Authority Key Identifier: 
+                6D:70:82:65:9E:D7:99:F6:A7:79:51:0F:03:89:DB:CC:A9:86:42:4D
+            X509v3 Subject Alternative Name: 
+                DNS:controlplane, DNS:localhost, IP Address:10.244.167.91, IP Address:127.0.0.1, IP Address:0:0:0:0:0:0:0:1
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        d1:91:18:c7:66:1f:a2:68:fd:ad:6b:71:a1:ca:46:40:53:78:
+        25:e7:3f:08:ce:ba:17:be:dd:5e:f7:47:20:e0:95:f3:81:8c:
+        fc:62:34:45:c4:92:90:3f:f8:5b:93:03:c1:67:67:63:c0:2b:
+        5a:cf:e8:a4:c0:c2:1e:b0:90:6d:03:59:c0:cb:c5:df:9c:c9:
+        c9:e0:b1:1a:1c:da:f2:c0:35:de:7b:1b:a7:95:b1:7d:7c:a7:
+        ca:38:b1:9c:85:6b:a9:c8:8f:da:04:c3:f1:fd:00:bd:3d:05:
+        f9:6c:3e:27:04:8b:32:31:2f:bb:bf:55:40:b3:f6:ee:ae:97:
+        8c:f0:51:fa:c9:72:20:24:c7:10:77:39:27:95:cb:43:81:54:
+        f6:fa:87:02:95:37:d3:99:48:25:ad:f9:0d:c3:88:8c:86:84:
+        aa:c2:f5:36:75:13:90:ec:8b:24:7c:4b:72:32:ca:33:c5:f1:
+        94:0c:8f:c1:67:53:84:a4:dd:97:50:2b:6e:7a:1a:a8:8d:87:
+        3a:fd:21:79:5f:38:58:1c:8a:90:db:6b:41:a8:29:b7:2a:1c:
+        75:2f:43:cc:1a:6c:58:93:f7:98:b8:c8:89:56:b6:e9:30:96:
+        50:8a:d8:0d:25:03:38:5c:e3:c4:e3:61:ad:db:e2:58:ef:75:
+        4d:1c:c3:99
+controlplane
+
+10)How long, from the issued date, is the Kube-API Server Certificate valid for?
+File: /etc/kubernetes/pki/apiserver.crt
+
+ openssl x509 -in /etc/kubernetes/pki/apiserver.crt -text -noout
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 4405221264169886136 (0x3d227d665fd7e1b8)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN = kubernetes
+        Validity
+            Not Before: Dec  4 10:20:02 2026 GMT
+            Not After : Dec  4 10:25:02 2027 GMT
+        Subject: CN = kube-apiserver
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:c6:36:4c:2a:08:f3:b3:49:5a:e1:55:1a:f2:9c:
+                    ec:7b:c6:fd:a4:89:b4:34:10:33:38:5e:66:4c:a9:
+                    0e:b3:9a:15:27:fd:88:21:4b:9f:db:4a:5e:cf:d6:
+                    52:1f:d0:8a:5e:05:de:24:7f:a8:ea:26:f9:d8:d3:
+                    b4:2c:ef:13:9e:68:21:e6:f6:d0:5c:85:dc:8c:52:
+                    bd:a2:c6:9f:96:9b:77:21:5a:86:d6:19:66:08:5e:
+                    b5:5c:e1:8c:89:0f:99:45:45:07:30:8d:f5:37:56:
+                    50:a8:c5:cf:4b:84:c1:ee:ca:21:73:bd:50:e6:8f:
+                    d5:e5:c8:b5:71:a1:55:b8:05:49:b4:9c:6d:33:88:
+                    e5:87:5d:e1:70:de:8d:0e:63:29:66:87:95:2c:1f:
+                    24:4f:90:ab:e1:d5:d4:69:f4:3b:a5:b2:ae:da:40:
+                    1a:8a:f0:81:c4:0d:70:29:08:cd:19:0f:c5:54:d3:
+                    bf:40:50:4d:ba:98:71:94:7c:83:29:ea:13:6d:70:
+                    6d:4c:87:f7:6c:2a:b1:94:79:99:d0:19:1f:ac:5e:
+                    5c:b1:ab:bb:f8:52:c7:bf:ef:fe:19:a4:cd:20:cb:
+                    6d:00:a4:0c:81:09:2c:1e:60:a5:7f:b6:d7:30:ac:
+                    ca:29:c8:c0:a7:c9:04:f3:30:f0:d5:c9:81:d1:1c:
+                    07:7d
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Authority Key Identifier: 
+                38:44:00:05:5F:06:71:19:00:1C:52:57:5F:33:F4:EA:2F:9D:59:02
+            X509v3 Subject Alternative Name: 
+                DNS:controlplane, DNS:kubernetes, DNS:kubernetes.default, DNS:kubernetes.default.svc, DNS:kubernetes.default.svc.cluster.local, IP Address:172.20.0.1, IP Address:10.244.167.91
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        a8:54:e7:12:61:cc:41:0c:37:3e:6d:24:f9:3d:68:ac:5c:e9:
+        42:30:f1:6a:d1:d5:86:30:e0:96:d5:5a:e6:ca:8b:fd:91:b8:
+        b0:5c:05:8a:f5:64:0a:a4:8c:ba:15:cb:1f:3a:4e:50:ef:3f:
+        4b:61:c1:e5:2f:a6:a2:f1:0f:07:17:a4:cc:5d:4f:a1:98:6f:
+        b7:68:f1:06:da:a1:71:1a:85:1a:f0:81:e1:eb:31:a3:7b:04:
+        f5:50:8f:66:a4:a0:68:3c:1d:3c:e0:5a:02:01:9d:61:3a:e7:
+        22:b9:51:ec:e2:80:de:1c:ff:23:0d:89:80:f7:0a:d6:98:cc:
+        dc:e7:9d:84:10:c5:dd:92:f9:2f:5d:13:c8:38:9b:05:75:f1:
+        12:30:d3:03:a1:cc:23:6f:cd:f8:8b:36:ae:4e:5a:2d:69:a3:
+        a7:97:2f:43:c8:50:5e:4e:9b:f9:e8:2b:b4:6d:c4:d5:9d:44:
+        18:5a:86:2f:16:26:08:ec:16:ef:92:c3:e0:0c:ab:3f:c8:d8:
+        3c:72:ca:d8:3c:26:aa:9a:19:dd:43:ce:1a:12:6f:fb:55:26:
+        51:5b:19:de:f7:2e:cf:a2:5d:b2:39:af:63:ac:ea:60:1e:b1:
+        0d:2c:79:77:00:4d:91:8b:4c:2d:e7:54:01:fc:c0:ed:0f:94:
+        6e:68:3a:52
+
+controlplane /etc/kubernetes/manifests ➜  
+1 year
+
+
+11)How long, from the issued date, is the Root CA Certificate valid for?
+
+File: /etc/kubernetes/pki/ca.crt
+openssl x509 -in /etc/kubernetes/pki/ca.crt -text -noout
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 1764865858595591660 (0x187e1025d1ce15ec)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN = kubernetes
+        Validity
+            Not Before: Dec  4 10:20:02 2026 GMT
+            Not After : Dec  1 10:25:02 2036 GMT
+        Subject: CN = kubernetes
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:d1:96:a5:35:98:90:c1:59:59:db:f8:37:19:be:
+                    d6:4c:60:63:d4:c3:d5:09:2b:f1:0f:0f:dc:97:d0:
+                    c9:15:40:49:b5:61:c1:f4:48:97:f6:53:98:bd:6a:
+                    4f:10:02:60:ca:97:7c:13:0a:35:85:86:04:2a:ad:
+                    0e:f3:ac:0b:84:e3:e7:80:46:d4:b2:3e:53:39:0e:
+                    93:cc:ad:1a:a7:ef:de:d5:c2:4c:2d:18:9f:b8:d7:
+                    d9:60:09:53:14:6c:fe:07:cf:91:a2:24:93:a9:ee:
+                    e6:b7:05:c8:d5:4c:16:43:f6:18:82:88:55:80:b7:
+                    40:15:c1:ef:41:4a:c1:78:79:b9:77:2d:44:15:b2:
+                    b3:bb:66:41:b5:91:5b:f4:a9:ed:17:f0:f2:3d:7a:
+                    cd:bd:f5:71:62:a4:dd:63:ff:aa:93:5b:0c:10:3a:
+                    fe:f1:78:1c:71:5d:7f:7f:55:37:cf:aa:dc:46:4c:
+                    16:1e:58:89:11:be:34:31:23:5d:d1:55:7e:0e:2c:
+                    ab:44:4d:57:2e:bb:6c:53:78:6c:6a:83:dd:87:c8:
+                    29:a9:70:6d:87:2d:03:e5:92:9d:ca:ec:25:98:cc:
+                    a2:5e:b6:12:90:09:82:e7:1f:58:04:68:ae:d2:71:
+                    23:07:cd:68:10:69:86:17:6f:14:c1:20:df:85:49:
+                    79:f1
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment, Certificate Sign
+            X509v3 Basic Constraints: critical
+                CA:TRUE
+            X509v3 Subject Key Identifier: 
+                38:44:00:05:5F:06:71:19:00:1C:52:57:5F:33:F4:EA:2F:9D:59:02
+            X509v3 Subject Alternative Name: 
+                DNS:kubernetes
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        b5:b8:81:d5:52:71:9e:d1:31:53:78:e0:01:82:f9:87:33:e5:
+        80:83:99:9a:c2:a4:97:5a:8a:e0:9b:6d:3b:51:07:0b:e4:02:
+        b5:a3:50:7f:6c:0a:20:df:9e:95:f7:ef:ec:2d:6e:20:08:5d:
+        15:59:76:3b:37:dd:07:41:07:f1:95:42:3d:90:29:4e:2b:3e:
+        7a:c8:82:c2:32:cb:7b:4d:a7:eb:85:41:09:16:3d:73:ef:42:
+        86:8d:68:9c:bc:3d:b3:32:1d:e4:54:e1:26:1a:3b:86:58:35:
+        26:b3:72:a0:5c:f2:5f:5e:ae:9b:a4:ee:44:c9:dd:8e:01:e6:
+        2e:fe:c6:03:87:3d:e5:fe:6e:53:32:b1:a8:fd:51:e5:e3:c7:
+        90:e7:57:fa:d8:6d:75:eb:7d:34:83:72:bf:94:19:57:71:fd:
+        72:0c:11:98:b8:60:e9:43:8c:b4:7c:85:72:b9:1a:4b:1c:00:
+        12:73:6d:3d:93:f2:c9:77:bf:6d:6a:4c:05:65:2d:41:16:26:
+        c5:f8:c7:bb:67:39:e5:a2:05:87:73:fb:9e:23:37:65:d6:d4:
+        46:54:af:7d:3b:d0:58:c0:89:97:c7:e4:de:be:ae:fe:eb:f4:
+        af:b9:7d:34:7c:b4:85:c4:1c:4f:b4:24:a7:ae:c5:26:98:e5:
+        24:8e:fe:2e
+
+controlplane /etc/kubernetes/manifests ➜  
+
+10 years
+
+12)Kubectl suddenly stops responding to your commands. Check it out! Someone recently modified the /etc/kubernetes/manifests/etcd.yaml file
+
+
+You are asked to investigate and fix the issue. Once you fix the issue wait for sometime for kubectl to respond. Check the logs of the ETCD container.
+
+This lab uses containerd, not Docker: run crictl ps -a | grep etcd and crictl logs <container-id>. If crictl logs says the container is not found, a newer attempt replaced it: list the containers again and use the newest id, or read the log files under /var/log/pods/kube-system_etcd-controlplane_*/etcd/.
+Do not keep backup copies of manifests in /etc/kubernetes/manifests/: the kubelet runs every manifest in that directory.
+
+controlplane /etc/kubernetes/manifests ➜  cat etcd.yaml 
+apiVersion: v1
+kind: Pod
+metadata:
+  annotations:
+    kubeadm.kubernetes.io/etcd.advertise-client-urls: https://10.244.167.91:2379
+  labels:
+    component: etcd
+    tier: control-plane
+  name: etcd
+  namespace: kube-system
+spec:
+  containers:
+  - command:
+    - etcd
+    - --advertise-client-urls=https://10.244.167.91:2379
+    - --cert-file=/etc/kubernetes/pki/etcd/server.crt
+    - --client-cert-auth=true
+    - --data-dir=/var/lib/etcd
+    - --feature-gates=InitialCorruptCheck=true
+    - --initial-advertise-peer-urls=https://10.244.167.91:2380
+    - --initial-cluster=controlplane=https://10.244.167.91:2380
+    - --key-file=/etc/kubernetes/pki/etcd/server.key
+    - --listen-client-urls=https://127.0.0.1:2379,https://10.244.167.91:2379
+    - --listen-metrics-urls=http://127.0.0.1:2381
+    - --listen-peer-urls=https://10.244.167.91:2380
+    - --name=controlplane
+    - --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt
+    - --peer-client-cert-auth=true
+    - --peer-key-file=/etc/kubernetes/pki/etcd/peer.key
+    - --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+    - --snapshot-count=10000
+    - --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+    - --watch-progress-notify-interval=5s
+    image: registry.k8s.io/etcd:3.7.0-0
+    imagePullPolicy: IfNotPresent
+    livenessProbe:
+      failureThreshold: 8
+      httpGet:
+        host: 127.0.0.1
+        path: /livez
+        port: probe-port
+        scheme: HTTP
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 15
+    name: etcd
+    ports:
+    - containerPort: 2381
+      name: probe-port
+      protocol: TCP
+    readinessProbe:
+      failureThreshold: 3
+      httpGet:
+        host: 127.0.0.1
+        path: /readyz
+        port: probe-port
+        scheme: HTTP
+      periodSeconds: 1
+      timeoutSeconds: 15
+    resources:
+      requests:
+        cpu: 100m
+        memory: 100Mi
+    startupProbe:
+      failureThreshold: 24
+      httpGet:
+        host: 127.0.0.1
+        path: /readyz
+        port: probe-port
+        scheme: HTTP
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 15
+    volumeMounts:
+    - mountPath: /var/lib/etcd
+      name: etcd-data
+    - mountPath: /etc/kubernetes/pki/etcd
+      name: etcd-certs
+  hostNetwork: true
+  priority: 2000001000
+  priorityClassName: system-node-critical
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  volumes:
+  - hostPath:
+      path: /etc/kubernetes/pki/etcd
+      type: DirectoryOrCreate
+    name: etcd-certs
+  - hostPath:
+      path: /var/lib/etcd
+      type: DirectoryOrCreate
+    name: etcd-data
+status: {}
+
+controlplane /etc/kubernetes/manifests ➜  
+
+wrong certificate name server certificatate however file name is server.crt
+
+controlplane /etc/kubernetes/manifests ➜  crictl ps -a
+CONTAINER           IMAGE               CREATED             STATE               NAME                      ATTEMPT             POD ID              POD                                    NAMESPACE
+4e64d117d9225       bec5f0e1e2eeb       3 seconds ago       Running             kube-apiserver            9                   0d3c69e8fa704       kube-apiserver-controlplane            kube-system
+faf8b3b6f3cb0       270fbeb697171       4 minutes ago       Running             etcd                      0                   ed57d6b779e2e       etcd-controlplane                      kube-system
+d1c29ca8bdc35       bec5f0e1e2eeb       5 minutes ago       Exited              kube-apiserver            8                   0d3c69e8fa704       kube-apiserver-controlplane            kube-system
+00b11d197e6ae       1fabf80a1273a       19 minutes ago      Running             kube-scheduler            1                   a6989869ac8a6       kube-scheduler-controlplane            kube-system
+1fecfb6ab0d8c       364b3c3d9ec19       19 minutes ago      Running             kube-controller-manager   1                   b8d3856d10ccf       kube-controller-manager-controlplane   kube-system
+2ac64997d185d       ead0a4a53df89       55 minutes ago      Running             coredns                   0                   225b9e1a60c23       coredns-dd95fdc58-bl88f                kube-system
+3e389f02cbba3       ead0a4a53df89       55 minutes ago      Running             coredns                   0                   ce006f0e53906       coredns-dd95fdc58-m7vpd                kube-system
+2152827d3e18a       01cdfa8dd262f       55 minutes ago      Running             kube-flannel              0                   03d61b856c884       kube-flannel-ds-6tzgs                  kube-flannel
+2b152e175dcad       01cdfa8dd262f       55 minutes ago      Exited              install-cni               0                   03d61b856c884       kube-flannel-ds-6tzgs                  kube-flannel
+5e950469d0ec6       a55d1bad692b7       55 minutes ago      Exited              install-cni-plugin        0                   03d61b856c884       kube-flannel-ds-6tzgs                  kube-flannel
+30bab934be78d       d6a28daf3e6b0       55 minutes ago      Running             kube-proxy                0                   d2a9cdcfb3fba       kube-proxy-tkvbv                       kube-system
+d026e94a85260       1fabf80a1273a       55 minutes ago      Exited              kube-scheduler            0                   a6989869ac8a6       kube-scheduler-controlplane            kube-system
+fcb1795e3ad9b       364b3c3d9ec19       55 minutes ago      Exited              kube-controller-manager   0                   b8d3856d10ccf       kube-controller-manager-controlplane   kube-system
+
+controlplane /etc/kubernetes/manifests ➜  k get nodes
+NAME           STATUS   ROLES           AGE   VERSION
+controlplane   Ready    control-plane   56m   v1.37.0
+
+controlplane /etc/kubernetes/manifests ➜  
+
+13)
+The kube-api server stopped again! Check it out. Inspect the kube-api server logs and identify the root cause and fix the issue.
+Run crictl ps -a command to identify the kube-api server container. Run crictl logs container-id command to view the logs.
+Use the CONTAINER id (first column of crictl ps -a), not the POD id. The container keeps crashing and is replaced by a new attempt, so if crictl logs says it is not found, list again and use the newest id, or read the log files under /var/log/pods/kube-system_kube-apiserver-controlplane_*/kube-apiserver/.
+
